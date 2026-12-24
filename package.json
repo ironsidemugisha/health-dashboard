@@ -1,0 +1,1 @@
+{"name":"health-dashboard","private":true,"type":"module","scripts":{"test":"tests/reset.sh && node --test tests/*.test.js"},"devDependencies":{"http_ece":"^1.2.3","pg":"^8.23.1"}}
