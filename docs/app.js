@@ -184,15 +184,18 @@ async function subscribe(ask) {
 
 // Shell --------------------------------------------------------------------------
 const VIEWS = { today: ["Today", today], training: ["Training", training], trends: ["Trends", trends], sync: ["Sync", sync] };
-function login(mode = "in", msg = "") {
+const SETUP = /^#setup=([a-z0-9-]+)$/i.exec(location.hash)?.[1];
+if (SETUP) history.replaceState(null, "", location.pathname);
+const tidyCode = (c) => c.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/(.{5})(?=.)/g, "$1-"); // forgives capitals, spaces and missing dashes
+function login(mode = SETUP && !store.get("known") ? "new" : "in", msg = "") {
   $("#nav").hidden = true;
-  $("#app").innerHTML = `<form class="login" novalidate><h2>${mode === "in" ? "Sign in" : "Set up your login"}</h2>${mode === "new" ? '<label for="c">Setup code</label><input id="c" autocomplete="off" autocapitalize="off" spellcheck="false">' : ""}<label for="e">Email</label><input id="e" type="email" autocomplete="username" autocapitalize="off"><label for="p">Password${mode === "new" ? " (12 characters or more)" : ""}</label><input id="p" type="password" autocomplete="${mode === "in" ? "current" : "new"}-password">
+  $("#app").innerHTML = `<form class="login" novalidate><h2>${mode === "in" ? "Sign in" : "Set up your login"}</h2>${mode === "new" ? '<label for="c">Setup code</label><input id="c" value="' + esc(SETUP) + '" autocomplete="off" autocapitalize="off" spellcheck="false">' : ""}<label for="e">Email</label><input id="e" type="email" autocomplete="username" autocapitalize="off"><label for="p">Password${mode === "new" ? " (12 characters or more)" : ""}</label><input id="p" type="password" autocomplete="${mode === "in" ? "current" : "new"}-password">
   <div class="acts" style="margin-top:18px"><button>${mode === "in" ? "Sign in" : "Create login"}</button><button type="button" class="quiet" id="sw">${mode === "in" ? "First time here" : "Back to sign in"}</button></div><div class="msg err" role="alert">${esc(msg)}</div></form>`;
   $("#sw").onclick = () => login(mode === "in" ? "new" : "in");
   $("form").onsubmit = async (ev) => { ev.preventDefault(); const b = $("form button"), m = $(".msg"), email = $("#e").value.trim(), password = $("#p").value; b.disabled = true; m.textContent = "";
     try {
-      if (mode === "new") { const r = await fetch(API + "/functions/v1/app/claim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: $("#c").value, email, password }) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Setup failed. Try again."); }
-      await auth("password", { email, password }); $("#app").innerHTML = '<p class="dim">Loading</p>'; await load();
+      if (mode === "new") { const r = await fetch(API + "/functions/v1/app/claim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: tidyCode($("#c").value), email, password }) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Setup failed. Try again."); }
+      await auth("password", { email, password }).catch((e) => { throw e.status === 400 && mode === "in" ? new Error("Wrong email or password. If you have not created your login yet, tap First time here.") : e; }); store.set("known", 1); $("#app").innerHTML = '<p class="dim">Loading</p>'; await load();
     } catch (e) { b.disabled = false; m.textContent = e.message; } };
 }
 function render() {

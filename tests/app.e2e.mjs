@@ -4,7 +4,7 @@ import { q, as, rpc, pool } from "./db.js"; import { handle } from "../supabase/
 const { chromium, devices } = createRequire(import.meta.url)(execSync("npm root -g").toString().trim() + "/playwright");
 const OUT = process.env.SHOTS || "/tmp/shots"; fs.mkdirSync(OUT, { recursive: true });
 const OWNER = "11111111-1111-4111-8111-111111111111", API = "https://tgdvnlifhrzsntlrndnt.supabase.co", DOCS = new URL("../docs/", import.meta.url).pathname;
-await q("insert into private.config values ('setup_code_hash',$1) on conflict (k) do update set v=excluded.v", [await sha256("code-123")]);
+await q("insert into private.config values ('setup_code_hash',$1) on conflict (k) do update set v=excluded.v", [await sha256("code1-23456")]);
 let user = null; const errors = [];
 const env = { rpc, createUser: async (email, password) => { user = { email, password }; await q("insert into auth.users(id) values ($1) on conflict do nothing", [OWNER]).catch(() => {}); return { id: OWNER }; }, whoami: async (j) => (j === "jwt" ? OWNER : null) };
 async function api(m, url, h, body) {
@@ -29,7 +29,8 @@ const step = (s) => console.log("ok  " + s);
 
 await pg.goto("http://localhost:5490/"); await pg.click("#sw"); await shot("1-setup");
 await pg.fill("#c", "wrong"); await pg.fill("#e", "a@example.com"); await pg.fill("#p", "long enough pass"); await pg.click("form button"); await pg.waitForFunction(() => /wrong/.test(document.querySelector(".msg").textContent)); step("wrong setup code refused");
-await pg.fill("#c", "code-123"); await pg.click("form button"); await pg.waitForSelector("nav:not([hidden])"); step("setup code creates the login and signs in");
+await pg.goto("about:blank"); await pg.goto("http://localhost:5490/#setup=CODE1-23456"); assert.equal(await pg.inputValue("#c"), "CODE1-23456"); assert.equal(await pg.evaluate(() => location.hash), ""); step("setup link opens the form filled in, and the code leaves the address bar");
+await pg.fill("#e", "a@example.com"); await pg.fill("#p", "long enough pass"); await pg.click("form button"); await pg.waitForSelector("nav:not([hidden])"); step("setup code creates the login and signs in");
 assert.match(await pg.textContent(".hero"), /No data/); step("empty app says no data");
 await pg.click("[data-tab=sync]"); await shot("2-empty-sync"); await pg.click("[data-act=tok-pulshealth]"); const href = await pg.getAttribute("#out-pulshealth a", "href"); await pg.click("[data-act=tok-shortcut]"); await pg.waitForSelector("#out-shortcut code");
 const tok = new URLSearchParams(href.split("?")[1]).get("token"), sct = await pg.textContent("#out-shortcut code"); await shot("3-tokens");
@@ -59,6 +60,6 @@ const hero = await pg.textContent(".hero"), dbs = (await q("select score,detail 
 assert.match(await pg.textContent("#app"), /Resting heart rateno data|Resting heart rate<\/h3>|no data/); step("missing readings say no data");
 await pg.click("[data-tab=training]"); await shot("5-training"); await noOverflow("training"); await pg.click("[data-tab=trends]"); await shot("6-trends-30"); await noOverflow("trends"); await pg.click("[data-range='90']"); await shot("7-trends-90"); await pg.click("[data-range='7']"); await shot("8-trends-7");
 await pg.hover("svg[data-c='1']"); assert.match(await pg.textContent("[data-r='1']"), /:/); step("touching a chart reads out the day"); await pg.click("[data-tab=sync]"); await pg.evaluate(() => document.querySelectorAll("#app>details").forEach((d) => (d.open = true))); await shot("9-sync"); await noOverflow("sync");
-await pg.click("[data-act=out]"); assert.equal(await pg.evaluate(() => localStorage.length), 0); assert.match(await pg.textContent("#app"), /Sign in/); step("signing out clears everything stored on the device");
+await pg.click("[data-act=out]"); assert.equal(await pg.evaluate(() => Object.keys(localStorage).join()), "known"); assert.match(await pg.textContent("#app"), /Sign in/); step("signing out clears the login and all health data from the device");
 const big = await br.newContext({ viewport: { width: 1200, height: 900 } }); await big.close();
 assert.deepEqual(errors, []); step("no errors in the browser"); await br.close(); srv.close(); await pool.end();

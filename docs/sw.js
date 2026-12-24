@@ -1,5 +1,5 @@
 // Keeps the app shell for instant opening, and shows alerts. Health data is never cached here.
-const V = "v1", SHELL = ["./", "app.js", "import.js", "manifest.webmanifest", "icon-192.png"];
+const V = "v2", SHELL = ["./", "app.js", "import.js", "manifest.webmanifest", "icon-192.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== V).map((x) => caches.delete(x)))).then(() => clients.claim())));
 self.addEventListener("fetch", (e) => {
