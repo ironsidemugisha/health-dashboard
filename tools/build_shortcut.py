@@ -113,7 +113,7 @@ def build():
 def main():
     out = sys.argv[1]
     sign = "--no-sign" not in sys.argv
-    raw = out + ".unsigned" if sign else out
+    raw = out.removesuffix(".shortcut") + ".unsigned.shortcut" if sign else out  # Apple's tool only opens names ending in .shortcut
     with open(raw, "wb") as f:
         plistlib.dump(build(), f, fmt=plistlib.FMT_BINARY)
     if sign:
