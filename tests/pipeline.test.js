@@ -204,3 +204,16 @@ test("push: message decrypts on the phone's side and the queue empties", async (
   assert.equal((await q("select count(*)::int n from public.push_subs"))[0].n, 1);
   assert.equal((await q("select count(*)::int n from public.alerts where sent_at is null"))[0].n, 0);
 });
+
+test("awake hours between a night and a nap stay out of sleeping heart rate", async () => {
+  const d = add(today, -3), src = "Nap Band", hr = [];
+  const at = (t) => ny(d, t);
+  for (const [a, b, v] of [["02:00", "06:00", 50], ["06:00", "13:00", 100], ["13:00", "14:00", 50]]) {
+    for (let t = await at(a) + 6e4; t < await at(b); t += 5 * 6e4) hr.push(Q(HR, t, v, src));
+  }
+  const sleep = [C(3, await at("02:00"), await at("06:00"), src), C(3, await at("13:00"), await at("14:00"), src)];
+  assert.equal((await post(ndjson([...sleep, ...hr]))).status, 200);
+  await drain();
+  const [r] = await q("select value from public.candidates where metric='sleep_hr' and source=$1 and day=$2", [src, d]);
+  assert.equal(r.value, 50);
+});
