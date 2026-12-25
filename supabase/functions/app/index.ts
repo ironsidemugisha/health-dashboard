@@ -1,9 +1,9 @@
 import { handle } from "./handler.js";
 import { baseUrl, rpc, serverHeaders } from "../ingest/rpc.js";
 
-async function createUser(email: string, password: string) {
+async function createUser(id: string, email: string, password: string) {
   const r = await fetch(`${baseUrl}/auth/v1/admin/users`, { method: "POST", headers: serverHeaders,
-    body: JSON.stringify({ email, password, email_confirm: true, app_metadata: { claimed: "true" } }) });
+    body: JSON.stringify({ id, email, password, email_confirm: true }) });
   const j = await r.json().catch(() => ({}));
   return r.ok ? { id: j.id } : { error: j.msg || j.message || `Login service said ${r.status}` };
 }

@@ -24,7 +24,7 @@ const post = async (text, { path = "/v1/batches", token = "puls", gz = true } = 
 const daily = async (m, d) => (await q("select value, source, detail from public.daily where metric=$1 and day=$2", [m, d]))[0];
 const drain = async (now) => { for (let i = 0; i < 20; i++) if ((await q("select private.process_dirty(200, coalesce($1,now())) n", [now ?? null]))[0].n === 0) break; };
 const dump = async () => JSON.stringify(await q("select (select jsonb_agg(d order by metric,day) from (select day,metric,value,source,detail from public.daily) d) a, (select jsonb_agg(w order by id) from public.workouts w) b, (select jsonb_agg(s order by kind,day) from (select day,kind,score,detail from public.scores) s) c, (select count(*) from public.raw_hr) h, (select count(*) from public.raw_samples) r, (select jsonb_agg(i order by channel,source,type) from public.inventory i) i"));
-const OWNER = randomUUID();
+let OWNER = randomUUID();
 
 /** A normal night and morning for one day. */
 const night = async (d, { h = 7.5, hrv = 50, rhr = 55 } = {}) => {
@@ -47,13 +47,13 @@ test("no token, wrong token or the other token gets nothing", async () => {
 
 test("setup code works once, sign-ups are closed otherwise", async () => {
   await assert.rejects(q("insert into auth.users(email) values ('x@y.z')"), /closed/);
-  await assert.rejects(q(`insert into auth.users(email,raw_app_meta_data) values ('x@y.z','{"claimed":"false"}')`), /closed/);
-  const env = { rpc, createUser: async (email) => { await q(`insert into auth.users(id,email,raw_app_meta_data) values ($1,$2,'{"claimed":"true"}')`, [OWNER, email]); return { id: OWNER }; }, whoami: async (j) => (j === "me" ? OWNER : j === "other" ? randomUUID() : null) };
+  await assert.rejects(q(`insert into auth.users(email,raw_app_meta_data) values ('x@y.z','{"claimed":"true"}')`), /closed/);
+  const env = { rpc, createUser: async (id, email) => { await q(`insert into auth.users(id,email,raw_app_meta_data) values ($1,$2,'{"provider":"email"}')`, [id, email]); OWNER = id; return { id }; }, whoami: async (j) => (j === "me" ? OWNER : j === "other" ? randomUUID() : null) };
   const call = async (path, body, h = {}) => { const r = await app(new Request("https://h/functions/v1/app" + path, { method: "POST", headers: h, body: JSON.stringify(body ?? {}) }), env); return [r.status, await r.json()]; };
   assert.equal((await call("/claim", { code: "WRONG", email: "a@b.c", password: "long enough pw" }))[0], 403);
   assert.equal((await call("/claim", { code: "CODE", email: "a@b.c", password: "long enough pw" }))[0], 200);
   assert.equal((await call("/claim", { code: "CODE", email: "e@b.c", password: "long enough pw" }))[0], 403);
-  await assert.rejects(q(`insert into auth.users(email,raw_app_meta_data) values ('x@y.z','{"claimed":"true"}')`), /closed/);
+  await assert.rejects(q(`insert into auth.users(id,email) values ($1,'x@y.z')`, [randomUUID()]), /closed/);
   for (const h of [{}, { Authorization: "Bearer other" }]) assert.equal((await call("/push-key", {}, h))[0], 401);
   assert.equal((await call("/push", {}, { "x-cron-secret": "bad" }))[0], 401);
   assert.equal((await call("/push-key", {}, { Authorization: "Bearer me" }))[0], 200);

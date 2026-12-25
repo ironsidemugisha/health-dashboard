@@ -16,7 +16,7 @@ async function deliver(subs, note, vapid) {
   return { dead, live, err: errs.length ? errs.join(", ") : null };
 }
 
-/** env: { rpc, createUser(email, password) -> {id}|{error}, whoami(jwt) -> user id | null } */
+/** env: { rpc, createUser(id, email, password) -> {id}|{error}, whoami(jwt) -> user id | null } */
 export async function handle(req, env) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   const path = new URL(req.url).pathname.replace(/^.*?\/app(?=\/|$)/, "");
@@ -27,8 +27,9 @@ export async function handle(req, env) {
       const { code, email, password } = await req.json().catch(() => ({}));
       if (typeof code !== "string" || typeof email !== "string" || typeof password !== "string") return json({ error: "Fill in every field." }, 400);
       if (password.length < 12) return json({ error: "Use a password of at least 12 characters." }, 400);
-      if (!(await rpc("srv_check_code", { p_hash: await hex(code.trim()) }))) return json({ error: "That setup code is wrong or already used." }, 403);
-      const u = await env.createUser(email.trim(), password);
+      const id = await rpc("srv_reserve_owner", { p_hash: await hex(code.trim()) });
+      if (!id) return json({ error: "That setup code is wrong or already used." }, 403);
+      const u = await env.createUser(id, email.trim(), password);
       if (!u.id) return json({ error: u.error || "Could not create the login." }, 400);
       await rpc("srv_set_owner", { p_id: u.id });
       return json({ ok: true });

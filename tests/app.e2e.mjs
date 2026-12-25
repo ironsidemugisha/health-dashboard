@@ -3,10 +3,10 @@ import http from "node:http"; import fs from "node:fs"; import path from "node:p
 import { q, as, rpc, pool } from "./db.js"; import { handle } from "../supabase/functions/app/handler.js"; import { handle as ingest, sha256 } from "../supabase/functions/ingest/handler.js";
 const { chromium, devices } = createRequire(import.meta.url)(execSync("npm root -g").toString().trim() + "/playwright");
 const OUT = process.env.SHOTS || "/tmp/shots"; fs.mkdirSync(OUT, { recursive: true });
-const OWNER = "11111111-1111-4111-8111-111111111111", API = "https://tgdvnlifhrzsntlrndnt.supabase.co", DOCS = new URL("../docs/", import.meta.url).pathname;
+let OWNER = "11111111-1111-4111-8111-111111111111", API = "https://tgdvnlifhrzsntlrndnt.supabase.co", DOCS = new URL("../docs/", import.meta.url).pathname;
 await q("insert into private.config values ('setup_code_hash',$1) on conflict (k) do update set v=excluded.v", [await sha256("code1-23456")]);
 let user = null; const errors = [];
-const env = { rpc, createUser: async (email, password) => { user = { email, password }; await q("insert into auth.users(id) values ($1) on conflict do nothing", [OWNER]).catch(() => {}); return { id: OWNER }; }, whoami: async (j) => (j === "jwt" ? OWNER : null) };
+const env = { rpc, createUser: async (id, email, password) => { await q("insert into auth.users(id) values ($1)", [id]); user = { email, password }; OWNER = id; return { id }; }, whoami: async (j) => (j === "jwt" ? OWNER : null) };
 async function api(m, url, h, body) {
   const u = new URL(url), p = u.pathname, me = h.authorization === "Bearer jwt" ? OWNER : null, j = (b, s = 200) => ({ status: s, body: JSON.stringify(b) });
   if (p.startsWith("/functions/v1/app")) { const r = await handle(new Request(url, { method: m, headers: h, body: m === "POST" ? body : undefined }), env); return { status: r.status, body: await r.text() }; }
